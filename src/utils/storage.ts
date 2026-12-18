@@ -115,7 +115,32 @@ export const saveClassScripts = (scripts: ClassMeetingScript[]) => {
   try {
     localStorage.setItem(STORAGE_KEYS.CLASS_SCRIPTS, JSON.stringify(scripts));
   } catch (e) {
-    console.error('Error saving class scripts', e);
+    // Fallback if attached image previews exceed browser localStorage quota
+    try {
+      const compact = scripts.map((script, idx) =>
+        idx === 0 || !script.references
+          ? script
+          : {
+              ...script,
+              references: script.references.map((r) => ({ ...r, previewDataUrl: undefined })),
+            }
+      );
+      localStorage.setItem(STORAGE_KEYS.CLASS_SCRIPTS, JSON.stringify(compact));
+    } catch {
+      try {
+        const textOnly = scripts.map((script) =>
+          !script.references
+            ? script
+            : {
+                ...script,
+                references: script.references.map((r) => ({ ...r, previewDataUrl: undefined })),
+              }
+        );
+        localStorage.setItem(STORAGE_KEYS.CLASS_SCRIPTS, JSON.stringify(textOnly));
+      } catch (err2) {
+        console.error('Error saving class scripts', e, err2);
+      }
+    }
   }
 };
 

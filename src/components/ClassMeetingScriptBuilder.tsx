@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   BookMarked,
@@ -13,11 +13,16 @@ import {
   ArrowDown,
   ShieldCheck,
   AlertTriangle,
-  Loader2,
   Edit3,
   Search,
   Clock,
   FileText,
+  FileType,
+  Image as ImageIcon,
+  Upload,
+  Eye,
+  Paperclip,
+  Loader2,
   Trophy,
   CalendarCheck,
   Heart,
@@ -27,13 +32,23 @@ import {
   Team,
   ClassMeetingScript,
   ClassScriptRow,
+  ScriptReferenceItem,
 } from '../types';
 import {
   aggregateLast7DaysStats,
   formatScriptAsText,
   exportScriptToWord,
 } from '../utils/classScriptStats';
+import { generateLocalClassMeetingScript } from '../utils/classScriptGenerator';
+import {
+  ACCEPTED_REFERENCE_EXTENSIONS,
+  countWords,
+  formatFileSize,
+  parseReferenceFile,
+  suggestTopicFromReferences,
+} from '../utils/referenceParser';
 import { ClassScriptPresentationModal } from './ClassScriptPresentationModal';
+import { ScriptReferenceViewerModal } from './ScriptReferenceViewerModal';
 import { playSound } from '../utils/audio';
 
 interface ClassMeetingScriptBuilderProps {
@@ -92,11 +107,20 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
   const [selectedActivities, setSelectedActivities] = useState<string[]>([...ACTIVITY_OPTIONS]);
 
   // Generation & active script state
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [variantIndex, setVariantIndex] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
   const [activeScript, setActiveScript] = useState<ClassMeetingScript | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // Reference materials (Word / PDF / Image)
+  const [references, setReferences] = useState<ScriptReferenceItem[]>([]);
+  const [isParsingRefs, setIsParsingRefs] = useState(false);
+  const [refError, setRefError] = useState('');
+  const [isDraggingRef, setIsDraggingRef] = useState(false);
+  const [expandedRefIds, setExpandedRefIds] = useState<string[]>([]);
+  const [viewingRefId, setViewingRefId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Presentation & Library states
   const [presentingScript, setPresentingScript] = useState<ClassMeetingScript | null>(null);
@@ -110,6 +134,20 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
     [students, teams]
   );
 
+  const suggestedTopicFromRef = useMemo(
+    () => suggestTopicFromReferences(references),
+    [references]
+  );
+
+  const viewingReference = useMemo(() => {
+    if (!viewingRefId) return null;
+    return (
+      references.find((r) => r.id === viewingRefId) ||
+      activeScript?.references?.find((r) => r.id === viewingRefId) ||
+      null
+    );
+  }, [viewingRefId, references, activeScript]);
+
   const toggleActivity = (activity: string) => {
     playSound('pop');
     setSelectedActivities((prev) =>
@@ -117,7 +155,110 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
     );
   };
 
-  const handleGenerateScript = async (e: React.FormEvent) => {
+  const handleAddReferenceFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setRefError('');
+
+    const MAX_FILES = 5;
+    const incoming = Array.from(fileList);
+    const availableSlots = MAX_FILES - references.length;
+    if (availableSlots <= 0) {
+      setRefError(`Tối đa đính kèm ${MAX_FILES} tài liệu tham chiếu cho mỗi kịch bản.`);
+      playSound('weed');
+      return;
+    }
+
+    const toProcess = incoming.slice(0, availableSlots);
+    const skippedCount = incoming.length - toProcess.length;
+
+    setIsParsingRefs(true);
+    const parsedItems: ScriptReferenceItem[] = [];
+    const errors: string[] = [];
+
+    for (const file of toProcess) {
+      try {
+        const item = await parseReferenceFile(file);
+        parsedItems.push(item);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : `Không đọc được tệp "${file.name}".`);
+      }
+    }
+
+    setIsParsingRefs(false);
+
+    if (parsedItems.length > 0) {
+      playSound('pop');
+      const nextRefs = [...references, ...parsedItems];
+      setReferences(nextRefs);
+      // Keep activeScript synced if user attaches extra files while editing
+      setActiveScript((prev) =>
+        prev
+          ? {
+              ...prev,
+              references: nextRefs,
+              updatedAt: nowFormatted(),
+            }
+          : prev
+      );
+      // Automatically expand note input for images or scanned docs without extracted text
+      const autoExpand = parsedItems
+        .filter((item) => item.kind === 'image' || !item.extractedText.trim())
+        .map((item) => item.id);
+      if (autoExpand.length > 0) {
+        setExpandedRefIds((prev) => Array.from(new Set([...prev, ...autoExpand])));
+      }
+    }
+
+    if (skippedCount > 0) {
+      errors.push(`Chỉ nhận thêm tối đa ${availableSlots} tệp (giới hạn ${MAX_FILES} tài liệu).`);
+    }
+    if (errors.length > 0) {
+      setRefError(errors.join(' '));
+      if (parsedItems.length === 0) playSound('weed');
+    }
+  };
+
+  const handleRemoveReference = (refId: string) => {
+    playSound('pop');
+    const nextRefs = references.filter((r) => r.id !== refId);
+    setReferences(nextRefs);
+    setExpandedRefIds((prev) => prev.filter((id) => id !== refId));
+    if (viewingRefId === refId) setViewingRefId(null);
+    setActiveScript((prev) =>
+      prev
+        ? {
+            ...prev,
+            references: nextRefs.length > 0 ? nextRefs : undefined,
+            updatedAt: nowFormatted(),
+          }
+        : prev
+    );
+  };
+
+  const handleUpdateReferenceText = (refId: string, nextText: string) => {
+    setReferences((prev) =>
+      prev.map((r) => (r.id === refId ? { ...r, extractedText: nextText } : r))
+    );
+    setActiveScript((prev) =>
+      prev
+        ? {
+            ...prev,
+            references: prev.references?.map((r) =>
+              r.id === refId ? { ...r, extractedText: nextText } : r
+            ),
+            updatedAt: nowFormatted(),
+          }
+        : prev
+    );
+  };
+
+  const toggleExpandRef = (refId: string) => {
+    setExpandedRefIds((prev) =>
+      prev.includes(refId) ? prev.filter((id) => id !== refId) : [...prev, refId]
+    );
+  };
+
+  const handleGenerateScript = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setStatusNotice('');
@@ -133,70 +274,25 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
       return;
     }
 
-    setIsGenerating(true);
-    playSound('pop');
+    const generatedScript = generateLocalClassMeetingScript({
+      week,
+      topic: topic.trim(),
+      durationMinutes: Math.max(10, Math.min(120, Number(durationMinutes) || 35)),
+      activities: selectedActivities,
+      className: classNameText || '',
+      stats: classStats,
+      variant: variantIndex,
+      references,
+    });
 
-    try {
-      const response = await fetch('/api/class-meeting-script', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          week,
-          topic: topic.trim(),
-          durationMinutes: Math.max(10, Math.min(120, Number(durationMinutes) || 35)),
-          activities: selectedActivities,
-          className: classNameText || '',
-          // Strictly anonymized class-wide stats only
-          stats: classStats,
-        }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data.error || `Lỗi máy chủ (${response.status})`);
-      }
-
-      const generated = data.script;
-      if (!generated || !Array.isArray(generated.rows)) {
-        throw new Error('Dữ liệu kịch bản trả về không đúng định dạng.');
-      }
-
-      const stamp = nowFormatted();
-      const rows: ClassScriptRow[] = generated.rows.map((r: Partial<ClassScriptRow>, i: number) => ({
-        id: `row-${Date.now()}-${i}`,
-        time: String(r.time || ''),
-        activity: String(r.activity || ''),
-        organization: String(r.organization || ''),
-        teacherScript: String(r.teacherScript || ''),
-        guidingQuestions: String(r.guidingQuestions || ''),
-      }));
-
-      const newScript: ClassMeetingScript = {
-        id: `script-${Date.now()}`,
-        week,
-        topic: topic.trim(),
-        durationMinutes: Math.max(10, Math.min(120, Number(durationMinutes) || 35)),
-        activities: [...selectedActivities],
-        title: String(generated.title || `Sinh hoạt lớp Tuần ${week}: ${topic.trim()}`),
-        objectives: String(generated.objectives || ''),
-        praiseAndReminder: String(generated.praiseAndReminder || ''),
-        rows,
-        preparationNotes: String(generated.preparationNotes || ''),
-        statsSnapshot: classStats,
-        createdAt: stamp,
-        updatedAt: stamp,
-      };
-
-      setActiveScript(newScript);
-      playSound('victory');
-      setStatusNotice('Đã soạn xong kịch bản! Thầy/Cô có thể chỉnh sửa trực tiếp từng ô rồi bấm "Lưu vào thư viện".');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Không thể kết nối đến máy chủ AI.';
-      setErrorMsg(message);
-      playSound('weed');
-    } finally {
-      setIsGenerating(false);
-    }
+    setVariantIndex((v) => v + 1);
+    setActiveScript(generatedScript);
+    playSound('victory');
+    setStatusNotice(
+      references.length > 0
+        ? `Đã soạn xong kịch bản có lồng ghép ${references.length} tài liệu tham chiếu! Thầy/Cô có thể chỉnh sửa trực tiếp từng ô rồi bấm "Lưu vào thư viện".`
+        : 'Đã soạn xong kịch bản ngay trên ứng dụng (không cần API Key)! Thầy/Cô có thể chỉnh sửa trực tiếp từng ô rồi bấm "Lưu vào thư viện".'
+    );
   };
 
   const updateScriptField = <K extends keyof ClassMeetingScript>(
@@ -292,6 +388,9 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
     setTopic(script.topic);
     setDurationMinutes(script.durationMinutes);
     setSelectedActivities(script.activities.length ? script.activities : [...ACTIVITY_OPTIONS]);
+    setReferences(script.references ? script.references.map((r) => ({ ...r })) : []);
+    setExpandedRefIds([]);
+    setRefError('');
     setStatusNotice('');
     setErrorMsg('');
     setView('editor');
@@ -500,6 +599,243 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
                     })}
                   </div>
                 </div>
+
+                {/* Reference Materials Upload (Word / PDF / Image) */}
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Tài liệu tham chiếu (Word, PDF, Ảnh) — tùy chọn</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                      {references.length}/5 tệp
+                    </span>
+                  </div>
+
+                  {/* Hidden file input */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept={ACCEPTED_REFERENCE_EXTENSIONS}
+                    onChange={(e) => {
+                      void handleAddReferenceFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+
+                  {/* Drag & Drop / Click Upload Zone */}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingRef(true);
+                    }}
+                    onDragLeave={() => setIsDraggingRef(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDraggingRef(false);
+                      void handleAddReferenceFiles(e.dataTransfer.files);
+                    }}
+                    className={`rounded-2xl border border-dashed px-4 py-3.5 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      isDraggingRef
+                        ? 'border-emerald-500 bg-emerald-50/70'
+                        : 'border-slate-300 hover:border-emerald-400 bg-slate-50/60 hover:bg-emerald-50/30'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-emerald-700 flex items-center justify-center shrink-0">
+                        {isParsingRefs ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-slate-800">
+                          {isParsingRefs
+                            ? 'Đang đọc nội dung tài liệu...'
+                            : 'Tải lên tệp Word (.docx, .doc), PDF hoặc Ảnh để tham chiếu'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Kéo thả tệp vào đây hoặc bấm để chọn · Tự động trích xuất nội dung trực
+                          tiếp trên máy
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-emerald-700 whitespace-nowrap self-start sm:self-center shrink-0">
+                      Chọn tệp
+                    </span>
+                  </div>
+
+                  {refError && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 flex items-start gap-2">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <span>{refError}</span>
+                    </div>
+                  )}
+
+                  {/* Quick topic suggestion extracted from uploaded Word/PDF */}
+                  {!topic.trim() && suggestedTopicFromRef && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs">
+                      <span className="text-emerald-900 truncate">
+                        Gợi ý chủ đề từ tài liệu: <strong>{suggestedTopicFromRef}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('pop');
+                          setTopic(suggestedTopicFromRef);
+                          if (errorMsg) setErrorMsg('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Dùng chủ đề này
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Attached Reference Items List */}
+                  {references.length > 0 && (
+                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                      {references.map((ref) => {
+                        const isExpanded = expandedRefIds.includes(ref.id);
+                        const words = countWords(ref.extractedText);
+                        const kindText =
+                          ref.kind === 'word' ? 'Word' : ref.kind === 'pdf' ? 'PDF' : 'Ảnh';
+                        return (
+                          <div key={ref.id} className="p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {ref.previewDataUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewingRefId(ref.id)}
+                                    className="w-10 h-10 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shrink-0 cursor-pointer"
+                                    title="Xem ảnh tham chiếu"
+                                  >
+                                    <img
+                                      src={ref.previewDataUrl}
+                                      alt={ref.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </button>
+                                ) : (
+                                  <div
+                                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                      ref.kind === 'word'
+                                        ? 'bg-sky-50 text-sky-700'
+                                        : 'bg-rose-50 text-rose-700'
+                                    }`}
+                                  >
+                                    {ref.kind === 'word' ? (
+                                      <FileText className="w-4 h-4" />
+                                    ) : (
+                                      <FileType className="w-4 h-4" />
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="min-w-0">
+                                  <div className="text-xs font-extrabold text-slate-800 truncate">
+                                    {ref.name}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1 tabular-nums">
+                                    <span>{kindText}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{formatFileSize(ref.sizeBytes)}</span>
+                                    {ref.pageCount ? (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span>{ref.pageCount} trang</span>
+                                      </>
+                                    ) : null}
+                                    {words > 0 ? (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="text-emerald-700 font-semibold">
+                                          {words} từ
+                                        </span>
+                                      </>
+                                    ) : ref.kind === 'image' ? (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span>Sẵn sàng trình chiếu</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="text-amber-700">Chưa có chữ trích xuất</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound('pop');
+                                    setViewingRefId(ref.id);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[11px] font-bold cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Xem</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExpandRef(ref.id)}
+                                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                                    isExpanded
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                  }`}
+                                >
+                                  {ref.kind === 'image' ? 'Ghi chú' : 'Trích dẫn'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveReference(ref.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  title="Xóa tài liệu này"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {isExpanded && (
+                              <textarea
+                                rows={3}
+                                value={ref.extractedText}
+                                onChange={(e) => handleUpdateReferenceText(ref.id, e.target.value)}
+                                placeholder={
+                                  ref.kind === 'image'
+                                    ? 'Ghi chú ngắn nội dung từ ảnh (ví dụ: câu hỏi thảo luận, tình huống tranh...) để hệ thống lồng ghép vào kịch bản...'
+                                    : 'Nội dung trích xuất từ tài liệu (Thầy/Cô có thể thêm hoặc sửa các ý chính muốn đưa vào kịch bản)...'
+                                }
+                                className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-700 leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#4EBA96]"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Error / Notice & Submit Button */}
@@ -513,25 +849,15 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500">
-                    Sử dụng Gemini AI soạn bảng kịch bản chuẩn 5 cột
+                    Chạy tự động trực tiếp không cần gắn API Key · Bảng chuẩn 5 cột
                   </span>
 
                   <button
                     type="submit"
-                    disabled={isGenerating}
-                    className="px-6 py-2.5 rounded-2xl bg-[#4EBA96] hover:bg-[#3da582] disabled:opacity-60 text-white font-black text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="px-6 py-2.5 rounded-2xl bg-[#4EBA96] hover:bg-[#3da582] text-white font-black text-sm shadow-sm transition-all active:scale-98 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
                   >
-                    {isGenerating ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Đang soạn kịch bản...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>Tạo kịch bản</span>
-                      </>
-                    )}
+                    <Sparkles className="w-4 h-4" />
+                    <span>{activeScript ? 'Tạo mẫu kịch bản khác' : 'Tạo kịch bản'}</span>
                   </button>
                 </div>
               </div>
@@ -545,7 +871,7 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
                     Số liệu tổng hợp cả lớp ({classStats.periodLabel})
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Tự động tổng hợp để AI viết phần tuyên dương & nhắc nhở sát thực tế lớp học
+                    Tự động tổng hợp để viết phần tuyên dương & nhắc nhở sát thực tế lớp học
                   </p>
                 </div>
 
@@ -649,8 +975,8 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
               <div className="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-2 text-[11px] text-emerald-900 font-semibold">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  Bảo mật học sinh: Chỉ gửi các số liệu tổng hợp ẩn danh phía trên. Tuyệt đối không
-                  gửi họ tên, mã tra cứu hay ảnh học sinh cho AI.
+                  Bảo mật học sinh & chạy trực tiếp trên máy: Chỉ tổng hợp số liệu ẩn danh cả lớp,
+                  không gửi họ tên, mã tra cứu hay ảnh học sinh ra ngoài.
                 </span>
               </div>
             </aside>
@@ -732,6 +1058,48 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
                   </button>
                 </div>
               </div>
+
+              {/* Attached References Quick Bar inside Script Editor */}
+              {activeScript.references && activeScript.references.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-700 flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Tài liệu tham chiếu đính kèm ({activeScript.references.length})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Thêm Word/PDF/Ảnh</span>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeScript.references.map((ref) => (
+                      <button
+                        key={ref.id}
+                        type="button"
+                        onClick={() => {
+                          playSound('pop');
+                          setViewingRefId(ref.id);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-bold text-slate-700 hover:text-emerald-900 transition-colors cursor-pointer flex items-center gap-2 max-w-xs"
+                      >
+                        {ref.kind === 'word' ? (
+                          <FileText className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                        ) : ref.kind === 'pdf' ? (
+                          <FileType className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        ) : (
+                          <ImageIcon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        )}
+                        <span className="truncate">{ref.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Editable Objectives & Praise/Reminder Summary */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -896,9 +1264,9 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
                 Chọn tuần, nhập chủ đề và bấm "Tạo kịch bản"
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 max-w-xl mx-auto">
-                Gemini AI sẽ thiết kế bảng kịch bản 5 cột theo chương trình Hoạt động trải nghiệm 4
-                gắn với số liệu thực tế tuần qua của lớp, sẵn sàng để Thầy/Cô chỉnh sửa, trình chiếu
-                hoặc tải về Word.
+                Hệ thống sẽ tự động thiết kế ngay bảng kịch bản 5 cột theo chương trình Hoạt động
+                trải nghiệm 4 gắn với số liệu thực tế tuần qua của lớp (không cần API Key), sẵn sàng
+                để Thầy/Cô chỉnh sửa, trình chiếu hoặc tải về Word.
               </p>
             </div>
           )}
@@ -996,8 +1364,16 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
                         {item.activities.join(' · ')}
                       </div>
 
-                      <div className="text-[11px] text-slate-400 tabular-nums">
-                        Cập nhật: {item.updatedAt}
+                      <div className="text-[11px] text-slate-400 tabular-nums flex flex-wrap items-center gap-1.5">
+                        <span>Cập nhật: {item.updatedAt}</span>
+                        {item.references && item.references.length > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-emerald-700 font-semibold">
+                              {item.references.length} tài liệu tham chiếu
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -1081,6 +1457,13 @@ export const ClassMeetingScriptBuilder: React.FC<ClassMeetingScriptBuilderProps>
         classNameText={classNameText}
         teacherName={teacherName}
         onClose={() => setPresentingScript(null)}
+      />
+
+      {/* Reference Preview & Edit Modal (Word / PDF / Image) */}
+      <ScriptReferenceViewerModal
+        reference={viewingReference}
+        onUpdateText={handleUpdateReferenceText}
+        onClose={() => setViewingRefId(null)}
       />
     </div>
   );

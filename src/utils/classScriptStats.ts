@@ -178,6 +178,14 @@ export const formatScriptAsText = (
     lines.push('CHUẨN BỊ & LƯU Ý:');
     lines.push(script.preparationNotes);
   }
+  if (script.references && script.references.length > 0) {
+    lines.push('');
+    lines.push('TÀI LIỆU THAM CHIẾU ĐÍNH KÈM:');
+    script.references.forEach((ref, idx) => {
+      const kindLabel = ref.kind === 'word' ? 'Word' : ref.kind === 'pdf' ? 'PDF' : 'Ảnh';
+      lines.push(`${idx + 1}. [${kindLabel}] ${ref.name}`);
+    });
+  }
   return lines.join('\n');
 };
 
@@ -269,6 +277,17 @@ export const exportScriptToWord = (
       ${
         script.preparationNotes
           ? `<div class="box" style="margin-top:12px;"><div class="box-title">IV. Chuẩn bị &amp; Lưu ý</div><div>${escapeHtml(script.preparationNotes)}</div></div>`
+          : ''
+      }
+
+      ${
+        script.references && script.references.length > 0
+          ? `<div class="box" style="margin-top:12px;"><div class="box-title">V. Tài liệu tham chiếu đính kèm</div><div>${script.references
+              .map((ref, idx) => {
+                const kindLabel = ref.kind === 'word' ? 'Word' : ref.kind === 'pdf' ? 'PDF' : 'Ảnh';
+                return `${idx + 1}. [${kindLabel}] ${escapeHtml(ref.name)}`;
+              })
+              .join('<br/>')}</div></div>`
           : ''
       }
     </body>

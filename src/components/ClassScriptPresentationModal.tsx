@@ -9,6 +9,7 @@ import {
   BookOpen,
   Heart,
   Users,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { ClassMeetingScript } from '../types';
 import { playSound } from '../utils/audio';
@@ -27,34 +28,43 @@ export const ClassScriptPresentationModal: React.FC<ClassScriptPresentationModal
   onClose,
 }) => {
   const [slideIndex, setSlideIndex] = useState(0);
+  const [viewingVisualRefIndex, setViewingVisualRefIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setSlideIndex(0);
+    setViewingVisualRefIndex(null);
   }, [script?.id]);
 
+  const visualRefs = (script?.references || []).filter((r) => Boolean(r.previewDataUrl));
   const totalSlides = script ? script.rows.length + 1 : 0;
 
   useEffect(() => {
     if (!script) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key === 'ArrowRight' || e.key === ' ') {
+        if (viewingVisualRefIndex !== null) {
+          setViewingVisualRefIndex(null);
+        } else {
+          onClose();
+        }
+      } else if (viewingVisualRefIndex === null && (e.key === 'ArrowRight' || e.key === ' ')) {
         e.preventDefault();
         setSlideIndex((i) => Math.min(totalSlides - 1, i + 1));
-      } else if (e.key === 'ArrowLeft') {
+      } else if (viewingVisualRefIndex === null && e.key === 'ArrowLeft') {
         e.preventDefault();
         setSlideIndex((i) => Math.max(0, i - 1));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [script, totalSlides, onClose]);
+  }, [script, totalSlides, onClose, viewingVisualRefIndex]);
 
   if (!script) return null;
 
   const isCover = slideIndex === 0;
   const currentRow = !isCover ? script.rows[slideIndex - 1] : null;
+  const activeVisualRef =
+    viewingVisualRefIndex !== null ? visualRefs[viewingVisualRefIndex] || null : null;
 
   return (
     <div className="fixed inset-0 z-50 bg-[#F4FAF6] flex flex-col overflow-hidden">
@@ -88,7 +98,24 @@ export const ClassScriptPresentationModal: React.FC<ClassScriptPresentationModal
           </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          {visualRefs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('pop');
+                setViewingVisualRefIndex((curr) => (curr === null ? 0 : null));
+              }}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                viewingVisualRefIndex !== null
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+              }`}
+            >
+              <ImageIcon className="w-4 h-4" />
+              <span>Ảnh tham chiếu ({visualRefs.length})</span>
+            </button>
+          )}
           <span className="text-xs font-bold text-slate-500 tabular-nums">
             Trang {slideIndex + 1} / {totalSlides}
           </span>
@@ -272,6 +299,81 @@ export const ClassScriptPresentationModal: React.FC<ClassScriptPresentationModal
           <ChevronRight className="w-4 h-4" />
         </button>
       </footer>
+
+      {/* Optional Reference Visual Lightbox Overlay inside Presentation Mode */}
+      {activeVisualRef && (
+        <div
+          className="fixed inset-0 z-60 bg-slate-950/85 flex flex-col p-4 sm:p-8"
+          onClick={() => setViewingVisualRefIndex(null)}
+        >
+          <div
+            className="flex items-center justify-between gap-4 text-white pb-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <div className="text-sm sm:text-base font-black truncate">{activeVisualRef.name}</div>
+              {activeVisualRef.extractedText && (
+                <div className="text-xs text-slate-300 truncate mt-0.5">
+                  {activeVisualRef.extractedText.slice(0, 140)}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {visualRefs.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewingVisualRefIndex((idx) =>
+                        idx === null ? 0 : (idx - 1 + visualRefs.length) % visualRefs.length
+                      )
+                    }
+                    className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                    title="Ảnh trước"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-xs font-bold tabular-nums">
+                    {(viewingVisualRefIndex ?? 0) + 1}/{visualRefs.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewingVisualRefIndex((idx) =>
+                        idx === null ? 0 : (idx + 1) % visualRefs.length
+                      )
+                    }
+                    className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                    title="Ảnh tiếp"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setViewingVisualRefIndex(null)}
+                className="px-3 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold cursor-pointer flex items-center gap-1"
+              >
+                <X className="w-4 h-4" />
+                <span>Đóng</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 min-h-0 flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={activeVisualRef.previewDataUrl}
+              alt={activeVisualRef.name}
+              referrerPolicy="no-referrer"
+              className="max-w-full max-h-full object-contain rounded-2xl bg-white shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

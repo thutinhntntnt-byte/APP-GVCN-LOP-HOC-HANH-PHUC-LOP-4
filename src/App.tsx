@@ -915,9 +915,19 @@ export default function App() {
       return exists ? prev.map((s) => (s.id === script.id ? script : s)) : [script, ...prev];
     });
     if (isSheetsReady()) {
+      const lightScript: ClassMeetingScript = script.references
+        ? {
+            ...script,
+            references: script.references.map((r) => ({
+              ...r,
+              previewDataUrl: undefined,
+              extractedText: r.extractedText.slice(0, 2000),
+            })),
+          }
+        : script;
       sendSheetPost({
         action: 'luuKichBanSinhHoat',
-        script,
+        script: lightScript,
         className: banner.className,
         teacherName: banner.teacherName,
       });

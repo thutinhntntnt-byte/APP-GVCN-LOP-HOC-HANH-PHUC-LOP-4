@@ -98,7 +98,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           color: 'text-indigo-600',
           activeBg: 'bg-indigo-600 text-white shadow-md shadow-indigo-200',
           hoverBg: 'hover:bg-indigo-50 text-slate-700 hover:text-indigo-700',
-          badge: 'AI',
+          badge: null,
         },
         {
           id: 'students' as ActiveTab,

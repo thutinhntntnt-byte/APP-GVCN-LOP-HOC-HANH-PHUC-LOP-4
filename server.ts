@@ -1,9 +1,12 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
+
+dotenv.config({ path: '.env.local' });
+dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -43,10 +46,22 @@ interface GenerateScriptPayload {
   stats: AnonymizedClassStats;
 }
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-});
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
+function parseJsonResponse(rawText: string): unknown {
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
+}
 
 const SCRIPT_RESPONSE_SCHEMA = {
   type: 'object',
@@ -210,10 +225,11 @@ async function createServer() {
 
   app.post('/api/class-meeting-script', async (req, res) => {
     try {
-      if (!process.env.GEMINI_API_KEY) {
-        res.status(500).json({
+      const ai = getGeminiClient();
+      if (!ai) {
+        res.status(503).json({
           error:
-            'Chưa có khóa GEMINI_API_KEY trên máy chủ. Vui lòng kiểm tra cấu hình trong mục Settings > Secrets.',
+            'Ứng dụng chưa được gắn khóa GEMINI_API_KEY. Thầy/Cô vui lòng vào mục Settings > Secrets trên AI Studio để thêm hoặc chọn khóa GEMINI_API_KEY, sau đó thử lại.',
         });
         return;
       }
@@ -276,11 +292,12 @@ async function createServer() {
             throw new Error('Mô hình không trả về nội dung kịch bản.');
           }
 
-          const parsed = JSON.parse(rawText);
+          const parsed = parseJsonResponse(rawText);
           res.json({ script: parsed });
           return;
         } catch (err) {
           lastErr = err;
+          console.error(`[class-meeting-script] attempt ${attempt + 1} failed:`, err);
           if (attempt === 0) {
             await new Promise((r) => setTimeout(r, 800));
           }
@@ -306,6 +323,7 @@ async function createServer() {
         error: `Không thể tạo kịch bản từ Gemini API: ${errMessage}`,
       });
     } catch (err) {
+      console.error('[class-meeting-script] unexpected error:', err);
       const msg = err instanceof Error ? err.message : 'Lỗi không xác định';
       res.status(500).json({ error: `Lỗi máy chủ khi tạo kịch bản: ${msg}` });
     }

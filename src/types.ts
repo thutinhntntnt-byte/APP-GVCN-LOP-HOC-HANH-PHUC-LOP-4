@@ -121,6 +121,20 @@ export interface AnonymizedClassStats {
   teamPoints: AnonymizedTeamStat[];
 }
 
+export type ScriptReferenceKind = 'word' | 'pdf' | 'image';
+
+export interface ScriptReferenceItem {
+  id: string;
+  name: string;
+  kind: ScriptReferenceKind;
+  mimeType: string;
+  sizeBytes: number;
+  extractedText: string;
+  previewDataUrl?: string;
+  pageCount?: number;
+  addedAt: string;
+}
+
 export interface ClassMeetingScript {
   id: string;
   week: number;
@@ -132,6 +146,7 @@ export interface ClassMeetingScript {
   praiseAndReminder: string;
   rows: ClassScriptRow[];
   preparationNotes: string;
+  references?: ScriptReferenceItem[];
   statsSnapshot?: AnonymizedClassStats;
   createdAt: string;
   updatedAt: string;
