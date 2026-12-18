@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   Camera,
   ClipboardList,
+  Timer,
 } from 'lucide-react';
 import { playSound } from '../utils/audio';
 
@@ -152,6 +153,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           activeBg: 'bg-purple-600 text-white shadow-md shadow-purple-200',
           hoverBg: 'hover:bg-purple-50 text-slate-700 hover:text-purple-700',
           badge: 'Vòng quay',
+        },
+        {
+          id: 'classroom-tools' as ActiveTab,
+          label: 'Đo Tiếng Ồn & Đếm Ngược',
+          shortLabel: 'Đo Ồn & Giờ',
+          icon: <Timer className="w-4 h-4" />,
+          color: 'text-teal-600',
+          activeBg: 'bg-teal-600 text-white shadow-md shadow-teal-200',
+          hoverBg: 'hover:bg-teal-50 text-slate-700 hover:text-teal-700',
+          badge: null,
         },
         {
           id: 'report' as ActiveTab,

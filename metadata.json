@@ -1,6 +1,6 @@
 {
   "name": "Lớp Học Hạnh Phúc",
   "description": "Ứng dụng thi đua măng non, tích hoa điểm 10, quản lý học sinh và sổ liên lạc mầm hoa hạnh phúc cho trường tiểu học",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

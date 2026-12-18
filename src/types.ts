@@ -95,6 +95,7 @@ export type ActiveTab =
   | 'rewards'
   | 'teams'
   | 'random-picker'
+  | 'classroom-tools'
   | 'attendance'
   | 'hall-of-fame'
   | 'report'

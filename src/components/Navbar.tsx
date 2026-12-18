@@ -23,6 +23,7 @@ import {
   HardDriveDownload,
   Download,
   ClipboardList,
+  Timer,
 } from 'lucide-react';
 import { playSound } from '../utils/audio';
 
@@ -70,6 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'rewards', label: 'Đổi Thưởng', icon: <Gift className="w-4 h-4" />, color: 'hover:text-[#FFC83B]' },
     { id: 'teams', label: 'Thi Đua', icon: <Trophy className="w-4 h-4" />, color: 'hover:text-[#FF7D54]' },
     { id: 'random-picker', label: 'Gọi Tên Ngẫu Nhiên', icon: <Dices className="w-4 h-4" />, color: 'hover:text-purple-600' },
+    { id: 'classroom-tools', label: 'Đo Tiếng Ồn & Đếm Ngược', icon: <Timer className="w-4 h-4" />, color: 'hover:text-teal-600' },
     { id: 'attendance', label: 'Chuyên Cần', icon: <CalendarCheck className="w-4 h-4" />, color: 'hover:text-[#38BDF8]' },
     { id: 'report', label: 'Tổng Kết & Gửi PH', icon: <ClipboardList className="w-4 h-4" />, color: 'hover:text-pink-600' },
     { id: 'hall-of-fame', label: 'Vinh Danh', icon: <Award className="w-4 h-4" />, color: 'hover:text-[#FFC83B]' },

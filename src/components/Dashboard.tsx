@@ -17,7 +17,8 @@ import {
   Droplets,
   Award,
   Cake,
-  HardDriveDownload
+  HardDriveDownload,
+  Timer
 } from 'lucide-react';
 import { playSound } from '../utils/audio';
 
@@ -309,7 +310,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Quick Hub Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+            <button
+              onClick={() => { playSound('pop'); setActiveTab('classroom-tools'); }}
+              className="p-3 bg-white hover:bg-teal-50 rounded-2xl border border-teal-100 text-left transition-all group cursor-pointer shadow-xs"
+            >
+              <div className="w-7 h-7 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
+                <Timer className="w-4 h-4" />
+              </div>
+              <div className="text-[11px] font-black text-slate-800 leading-tight">Đo Tiếng Ồn & Giờ</div>
+              <div className="text-[9px] text-teal-700 font-bold truncate">Micro · Đếm ngược</div>
+            </button>
+
             <button
               onClick={() => { playSound('pop'); setActiveTab('random-picker'); }}
               className="p-3 bg-white hover:bg-purple-50 rounded-2xl border border-slate-100 text-left transition-all group cursor-pointer shadow-xs"

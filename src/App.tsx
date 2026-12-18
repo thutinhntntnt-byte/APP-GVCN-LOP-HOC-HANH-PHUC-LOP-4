@@ -52,7 +52,15 @@ import {
   fetchClassDataFromSheets,
 } from './utils/sheetsApi';
 import { WeeklyReport } from './components/WeeklyReport';
+import { ClassroomTools } from './components/ClassroomTools';
+import {
+  CountdownTimerState,
+  CountdownTimerControls,
+  formatCountdownClock,
+} from './components/CountdownTimerPanel';
+import { triggerConfetti } from './utils/confetti';
 import { getTodayBirthdays } from './utils/birthday';
+import { Timer as TimerIcon, Play as PlayIcon, Pause as PauseIcon } from 'lucide-react';
 
 export default function App() {
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -69,6 +77,112 @@ export default function App() {
   const [isTeacherLoginOpen, setIsTeacherLoginOpen] = useState(false);
   const [isFirstTeacherVisit, setIsFirstTeacherVisit] = useState(false);
   const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
+
+  // Persistent Countdown Timer state (keeps ticking across tabs)
+  const [countdownTimer, setCountdownTimer] = useState<CountdownTimerState>({
+    totalSeconds: 300,
+    remainingSeconds: 300,
+    isRunning: false,
+    isFinished: false,
+    taskLabel: 'Thảo luận nhóm',
+    alarmTone: 'bell',
+    tickLastTen: true,
+    confettiOnEnd: true,
+  });
+
+  useEffect(() => {
+    if (!countdownTimer.isRunning) return;
+    const interval = window.setInterval(() => {
+      setCountdownTimer((prev) => {
+        if (!prev.isRunning) return prev;
+        const next = prev.remainingSeconds - 1;
+        if (next <= 0) {
+          if (prev.alarmTone !== 'off') {
+            playSound(prev.alarmTone);
+          }
+          if (prev.confettiOnEnd) {
+            triggerConfetti('flower');
+          }
+          return {
+            ...prev,
+            remainingSeconds: 0,
+            isRunning: false,
+            isFinished: true,
+          };
+        }
+        if (prev.tickLastTen && next <= 10) {
+          playSound('countdown_tick');
+        }
+        return {
+          ...prev,
+          remainingSeconds: next,
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [countdownTimer.isRunning]);
+
+  const countdownControls: CountdownTimerControls = {
+    setPresetSeconds: (seconds) => {
+      const safe = Math.max(1, seconds);
+      setCountdownTimer((prev) => ({
+        ...prev,
+        totalSeconds: safe,
+        remainingSeconds: safe,
+        isRunning: false,
+        isFinished: false,
+      }));
+    },
+    toggleRunning: () => {
+      playSound('pop');
+      setCountdownTimer((prev) => {
+        if (prev.isFinished || prev.remainingSeconds <= 0) {
+          return {
+            ...prev,
+            remainingSeconds: prev.totalSeconds,
+            isRunning: true,
+            isFinished: false,
+          };
+        }
+        return {
+          ...prev,
+          isRunning: !prev.isRunning,
+        };
+      });
+    },
+    resetTimer: () => {
+      setCountdownTimer((prev) => ({
+        ...prev,
+        remainingSeconds: prev.totalSeconds,
+        isRunning: false,
+        isFinished: false,
+      }));
+    },
+    adjustSeconds: (delta) => {
+      setCountdownTimer((prev) => {
+        const nextRemaining = Math.max(10, prev.remainingSeconds + delta);
+        const nextTotal = Math.max(prev.totalSeconds, nextRemaining);
+        return {
+          ...prev,
+          totalSeconds: nextTotal,
+          remainingSeconds: nextRemaining,
+          isFinished: false,
+        };
+      });
+    },
+    setTaskLabel: (label) => {
+      setCountdownTimer((prev) => ({ ...prev, taskLabel: label }));
+    },
+    setAlarmTone: (tone) => {
+      setCountdownTimer((prev) => ({ ...prev, alarmTone: tone }));
+    },
+    setTickLastTen: (val) => {
+      setCountdownTimer((prev) => ({ ...prev, tickLastTen: val }));
+    },
+    setConfettiOnEnd: (val) => {
+      setCountdownTimer((prev) => ({ ...prev, confettiOnEnd: val }));
+    },
+  };
 
   // Core app state
   const [students, setStudents] = useState<Student[]>([]);
@@ -420,6 +534,40 @@ export default function App() {
       points: points,
       reason: reason,
       icon: '⭐'
+    });
+  };
+
+  // 3c-2. Reward Whole Class (e.g. from Classroom Noise Meter quietness)
+  const handleRewardWholeClass = (points: number, reason: string) => {
+    const allIds = students.map((s) => s.id);
+    if (allIds.length === 0) return;
+
+    setStudents((prev) =>
+      prev.map((s) => {
+        const log: PointLog = {
+          id: 'log-class-' + Date.now() + '-' + s.id,
+          studentId: s.id,
+          studentName: s.name,
+          points,
+          reason,
+          category: 'positive',
+          icon: '⭐',
+          timestamp: getNowFormatted(),
+        };
+        return {
+          ...s,
+          stars: s.stars + points,
+          logs: [log, ...(s.logs || [])],
+        };
+      })
+    );
+
+    sendSheetPost({
+      action: 'capNhatDiem',
+      studentIds: allIds,
+      points,
+      reason,
+      icon: '⭐',
     });
   };
 
@@ -928,6 +1076,16 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'classroom-tools' && (
+            <ClassroomTools
+              classNameText={banner.className}
+              studentCount={students.length}
+              timer={countdownTimer}
+              timerControls={countdownControls}
+              onRewardWholeClass={handleRewardWholeClass}
+            />
+          )}
+
           {activeTab === 'attendance' && (
             <Attendance
               students={students}
@@ -990,6 +1148,54 @@ export default function App() {
         onOpenGoogleSheets={() => setIsSheetsModalOpen(true)}
         isSheetsConnected={isSheetsConnected}
       />
+
+      {/* Compact Floating Mini-Timer when running/finished on another tab */}
+      {activeTab !== 'classroom-tools' && (countdownTimer.isRunning || countdownTimer.isFinished) && (
+        <div
+          className={`fixed bottom-20 lg:bottom-5 right-4 z-40 rounded-2xl shadow-lg border px-3.5 py-2.5 flex items-center gap-3 backdrop-blur-md ${
+            countdownTimer.isFinished || countdownTimer.remainingSeconds <= 10
+              ? 'bg-rose-600/95 border-rose-500 text-white'
+              : 'bg-slate-900/92 border-slate-700 text-white'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              playSound('pop');
+              setActiveTab('classroom-tools');
+            }}
+            className="flex items-center gap-2 text-left cursor-pointer"
+            title="Mở Đồng Hồ Đếm Ngược"
+          >
+            <TimerIcon className="w-4 h-4 text-amber-300 shrink-0" />
+            <div>
+              <div className="text-sm font-black tabular-nums leading-none">
+                {countdownTimer.isFinished
+                  ? 'Hết giờ!'
+                  : formatCountdownClock(countdownTimer.remainingSeconds)}
+              </div>
+              {countdownTimer.taskLabel && (
+                <div className="text-[10px] text-white/80 truncate max-w-[130px] mt-0.5">
+                  {countdownTimer.taskLabel}
+                </div>
+              )}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={countdownControls.toggleRunning}
+            className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            title={countdownTimer.isRunning ? 'Tạm dừng' : 'Chạy lại'}
+          >
+            {countdownTimer.isRunning ? (
+              <PauseIcon className="w-4 h-4" />
+            ) : (
+              <PlayIcon className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+      )}
 
       {/* MODALS */}
       {/* 1. Student Detail Modal */}

@@ -27,7 +27,25 @@ const getAudioContext = (): AudioContext | null => {
   }
 };
 
-export const playSound = (type: 'water' | 'weed' | 'reward' | 'tick' | 'victory' | 'pop' | 'star' | 'whoosh' | 'hit' | 'quack' | 'splash' | 'birthday') => {
+export const playSound = (
+  type:
+    | 'water'
+    | 'weed'
+    | 'reward'
+    | 'tick'
+    | 'victory'
+    | 'pop'
+    | 'star'
+    | 'whoosh'
+    | 'hit'
+    | 'quack'
+    | 'splash'
+    | 'birthday'
+    | 'bell'
+    | 'chime'
+    | 'noise_alert'
+    | 'countdown_tick'
+) => {
   if (!soundEnabled) return;
   const ctx = getAudioContext();
   if (!ctx) return;
@@ -221,6 +239,71 @@ export const playSound = (type: 'water' | 'weed' | 'reward' | 'tick' | 'victory'
         osc.start(now + idx * 0.07);
         osc.stop(now + idx * 0.07 + 0.65);
       });
+    } else if (type === 'bell') {
+      // Warm classroom desk bell (double ring with harmonic overtones)
+      [0, 0.32].forEach((offset) => {
+        [880, 1760, 2637].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          const vol = i === 0 ? 0.24 : i === 1 ? 0.1 : 0.05;
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.linearRampToValueAtTime(vol, now + offset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + (i === 0 ? 1.1 : 0.6));
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 1.15);
+        });
+      });
+    } else if (type === 'chime') {
+      // Soft melodic chime (C5 -> G5 -> E6) for gentle completion
+      const notes = [523.25, 783.99, 1318.51];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+        gain.gain.linearRampToValueAtTime(0.22, now + idx * 0.16 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.9);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.16);
+        osc.stop(now + idx * 0.16 + 0.95);
+      });
+    } else if (type === 'noise_alert') {
+      // Gentle two-tone classroom shush reminder (E5 -> C5)
+      [
+        { f: 659.25, t: 0, d: 0.16 },
+        { f: 523.25, t: 0.18, d: 0.28 },
+      ].forEach((n) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gain.gain.setValueAtTime(0.001, now + n.t);
+        gain.gain.linearRampToValueAtTime(0.18, now + n.t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.03);
+      });
+    } else if (type === 'countdown_tick') {
+      // Crisp wooden metronome tick for final 10 seconds
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(480, now + 0.045);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
     }
   } catch {
     // Ignore audio synthesis errors gracefully
