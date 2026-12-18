@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Lớp Học Hạnh Phúc 3/1 - Quản Lý Lớp Học & Thi Đua</title>
+  
+  <!-- Google Fonts: Nunito -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Nunito', 'sans-serif'],
+          },
+          colors: {
+            mint: '#4EBA96',
+            mintDark: '#3aa682',
+            warmYellow: '#FFC83B',
+            coral: '#FF7D54',
+            softPink: '#FF8FA3',
+            sky: '#38BDF8',
+            bgCream: '#F8FBF8'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Font Awesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: #F8FBF8;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .scrollbar-none::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-none {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 80px);
+    }
+    .active-nav {
+      color: #4EBA96;
+      font-weight: 800;
+    }
+    .active-nav i {
+      transform: translateY(-2px) scale(1.15);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .pulse-glow {
+      box-shadow: 0 0 15px rgba(78, 186, 150, 0.4);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col min-h-screen">
+
+  <!-- TOP HEADER & BANNER -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-sm">
+    <!-- Micro top bar -->
+    <div class="bg-gradient-to-r from-mint via-mintDark to-coral text-white px-3 py-1.5 text-xs font-bold flex items-center justify-between shadow-inner">
+      <div class="flex items-center gap-1.5 overflow-hidden">
+        <span class="bg-white/20 px-2 py-0.5 rounded-full uppercase text-[10px] tracking-wider flex items-center gap-1">
+          <i class="fa-solid fa-sparkles text-amber-200"></i> Lớp 3/1
+        </span>
+        <span class="truncate text-[11px]">GVCN: <strong>Cô Dương Thị Thu Tình</strong></span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="syncBadge" class="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-white/20">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="syncStatusText">Offline</span>
+        </div>
+        <button onclick="openConfigModal()" class="px-2 py-0.5 bg-white/20 hover:bg-white/30 rounded-full text-[10px]" title="Cài đặt Google Sheets">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Navigation / Title -->
+    <div class="max-w-md mx-auto px-4 py-2 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-mint to-emerald-400 flex items-center justify-center text-white shadow-md">
+          <i class="fa-solid fa-seedling text-lg animate-bounce"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-black text-slate-800 tracking-tight leading-tight">Lớp Học Hạnh Phúc</h1>
+          <p class="text-[10px] text-slate-500 font-semibold">Chi Đội Lớp 3/1 • Học hết sức, Chơi hết mình</p>
+        </div>
+      </div>
+
+      <button onclick="switchTab('parent')" class="flex items-center gap-1 px-3 py-1 bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold rounded-full shadow-sm">
+        <i class="fa-solid fa-heart text-red-500"></i>
+        <span>Phụ Huynh</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN SCROLLABLE CONTENT CONTAINER -->
+  <main class="flex-1 max-w-md w-full mx-auto p-4 pb-24">
+    
+    <!-- TAB 1: BẢNG TIN (DASHBOARD) -->
+    <section id="tab-dashboard" class="space-y-4">
+      <!-- Welcome Card -->
+      <div class="rounded-3xl p-4 bg-gradient-to-br from-mint via-teal-500 to-emerald-600 text-white shadow-lg relative overflow-hidden">
+        <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+        <div class="relative z-10">
+          <span class="inline-block bg-white/20 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5">
+            🌸 Chủ điểm tháng: Em Yêu Trường Em
+          </span>
+          <h2 class="text-xl font-black">Chào mừng tới Lớp Học Hạnh Phúc 3/1!</h2>
+          <p class="text-xs text-emerald-50 mt-1">Mỗi nụ cười, mỗi hành động đẹp là một bông hoa khoe sắc rực rỡ.</p>
+          
+          <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+            <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2">
+              <div id="statTotalStudents" class="text-lg font-black">8</div>
+              <div class="text-[10px] text-emerald-100 font-medium">Mầm non</div>
+            </div>
+            <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2">
+              <div id="statTotalStars" class="text-lg font-black text-amber-300">0</div>
+              <div class="text-[10px] text-emerald-100 font-medium">Sao tích lũy</div>
+            </div>
+            <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2">
+              <div id="statPresentToday" class="text-lg font-black text-white">8/8</div>
+              <div class="text-[10px] text-emerald-100 font-medium">Chuyên cần</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="switchTab('garden')" class="p-3 bg-white border border-emerald-100 rounded-2xl shadow-sm hover:shadow-md flex items-center gap-3 text-left">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-droplet"></i>
+          </div>
+          <div>
+            <div class="text-xs font-black text-slate-800">Tưới Nước Điểm Tốt</div>
+            <div class="text-[10px] text-slate-500">Cộng sao chăm ngoan</div>
+          </div>
+        </button>
+
+        <button onclick="switchTab('attendance')" class="p-3 bg-white border border-sky-100 rounded-2xl shadow-sm hover:shadow-md flex items-center gap-3 text-left">
+          <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-calendar-check"></i>
+          </div>
+          <div>
+            <div class="text-xs font-black text-slate-800">Điểm Danh 1 Chạm</div>
+            <div class="text-[10px] text-slate-500">Ghi nhận sĩ số ngày</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Teams Leaderboard Mini -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-black text-slate-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-trophy text-amber-500"></i> Bảng Xếp Hạng 4 Tổ
+          </h3>
+          <span class="text-[10px] text-slate-400 font-bold">Tháng này</span>
+        </div>
+        <div id="teamMiniList" class="space-y-2.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Recent Point Logs -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm">
+        <h3 class="text-sm font-black text-slate-800 mb-3 flex items-center gap-1.5">
+          <i class="fa-solid fa-clock-rotate-left text-teal-500"></i> Nhật Ký Vườn Ươm Gần Đây
+        </h3>
+        <div id="recentLogsList" class="space-y-2 text-xs">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HỒ SƠ MĂNG NON (STUDENTS) -->
+    <section id="tab-students" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-users text-mint"></i> Danh Sách Măng Non (3/1)
+        </h2>
+        <span id="studentCountBadge" class="bg-emerald-100 text-emerald-800 font-extrabold text-xs px-2.5 py-0.5 rounded-full">
+          8 Bạn
+        </span>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+        <input type="text" id="studentSearchInput" oninput="renderStudentsList()" placeholder="Tìm tên bạn nhỏ hoặc chức vụ..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-2xl focus:outline-none focus:border-mint shadow-sm">
+      </div>
+
+      <!-- Student Cards Grid -->
+      <div id="studentsGrid" class="space-y-2.5">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 3: VƯỜN HOA ĐIỂM TỐT (GARDEN POINTS) -->
+    <section id="tab-garden" class="hidden space-y-4">
+      <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100 rounded-3xl p-4">
+        <h2 class="text-base font-black text-emerald-900 flex items-center gap-2">
+          <i class="fa-solid fa-seedling text-emerald-600"></i> Tưới Nước & Bắt Sâu
+        </h2>
+        <p class="text-xs text-emerald-700 mt-1">Chọn 1 hoặc nhiều mầm non để khen thưởng hành vi tốt hoặc nhắc nhở rèn luyện.</p>
+      </div>
+
+      <!-- Select Students for Batch Points -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-black text-slate-700">1. Chọn Mầm Non Nhận Điểm:</span>
+          <button onclick="toggleSelectAllStudents()" id="btnSelectAll" class="text-[11px] font-bold text-mint hover:underline">
+            Chọn tất cả
+          </button>
+        </div>
+        <div id="gardenStudentPills" class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Behaviors Presets categorized -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm space-y-4">
+        <!-- 1. KIỂM TRA MIỆNG -->
+        <div>
+          <h3 class="text-xs font-black text-sky-700 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-comment-dots text-sky-500"></i> 1. Kiểm Tra Miệng</span>
+            <span class="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold">+2 đến +5⭐</span>
+          </h3>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="applyBehavior('Kiểm tra miệng: 7-8 điểm', 2, 'positive', '📖')" class="p-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl text-center">
+              <div class="text-base">📖</div>
+              <div class="text-[11px] font-bold text-sky-950">7 - 8 Điểm</div>
+              <div class="text-[10px] text-sky-600 font-black">+2 ⭐</div>
+            </button>
+            <button onclick="applyBehavior('Kiểm tra miệng: 9 điểm', 3, 'positive', '🌟')" class="p-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl text-center">
+              <div class="text-base">🌟</div>
+              <div class="text-[11px] font-bold text-sky-950">9 Điểm</div>
+              <div class="text-[10px] text-sky-600 font-black">+3 ⭐</div>
+            </button>
+            <button onclick="applyBehavior('Kiểm tra miệng: 10 điểm', 5, 'positive', '💯')" class="p-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl text-center">
+              <div class="text-base">💯</div>
+              <div class="text-[11px] font-bold text-sky-950">10 Điểm</div>
+              <div class="text-[10px] text-sky-600 font-black">+5 ⭐</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. KIỂM TRA HỌC KÌ -->
+        <div>
+          <h3 class="text-xs font-black text-purple-700 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-file-pen text-purple-500"></i> 2. Kiểm Tra Học Kì / Định Kỳ</span>
+            <span class="text-[10px] bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-bold">+5 đến +15⭐</span>
+          </h3>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="applyBehavior('Kiểm tra học kì: 7-8 điểm', 5, 'positive', '📝')" class="p-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-center">
+              <div class="text-base">📝</div>
+              <div class="text-[11px] font-bold text-purple-950">7 - 8 Điểm</div>
+              <div class="text-[10px] text-purple-600 font-black">+5 ⭐</div>
+            </button>
+            <button onclick="applyBehavior('Kiểm tra học kì: 9 điểm', 10, 'positive', '🏆')" class="p-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-center">
+              <div class="text-base">🏆</div>
+              <div class="text-[11px] font-bold text-purple-950">9 Điểm</div>
+              <div class="text-[10px] text-purple-600 font-black">+10 ⭐</div>
+            </button>
+            <button onclick="applyBehavior('Kiểm tra học kì: 10 điểm', 15, 'positive', '👑')" class="p-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-center">
+              <div class="text-base">👑</div>
+              <div class="text-[11px] font-bold text-purple-950">10 Điểm</div>
+              <div class="text-[10px] text-purple-600 font-black">+15 ⭐</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. HOẠT ĐỘNG & PHONG TRÀO -->
+        <div>
+          <h3 class="text-xs font-black text-amber-700 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-trophy text-amber-500"></i> 3. Tham Gia Hoạt Động (Văn nghệ, Thể thao)</span>
+            <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">+10 / +20⭐</span>
+          </h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="applyBehavior('Tham gia hoạt động cấp Trường', 10, 'positive', '🎭')" class="p-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-left flex items-center gap-2">
+              <span class="text-xl">🎭</span>
+              <div>
+                <div class="text-xs font-bold text-amber-950">Cấp Trường</div>
+                <div class="text-[10px] text-amber-700 font-extrabold">+10 ⭐ / lần</div>
+              </div>
+            </button>
+            <button onclick="applyBehavior('Tham gia hoạt động cấp Phường/Quận/TP', 20, 'positive', '🥇')" class="p-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-left flex items-center gap-2">
+              <span class="text-xl">🥇</span>
+              <div>
+                <div class="text-xs font-bold text-amber-950">Cấp Phường/Quận</div>
+                <div class="text-[10px] text-amber-700 font-extrabold">+20 ⭐ / lần</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. VIỆC TỐT & GƯƠNG SÁNG -->
+        <div>
+          <h3 class="text-xs font-black text-rose-700 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-heart text-rose-500"></i> 4. Việc Tốt & Gương Sáng</span>
+            <span class="text-[10px] bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold">+10⭐ / việc</span>
+          </h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="applyBehavior('Làm 1 việc tốt (giúp bạn, nhặt của rơi...)', 10, 'positive', '💖')" class="p-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl text-left flex items-center gap-2">
+              <span class="text-xl">💖</span>
+              <div>
+                <div class="text-xs font-bold text-rose-950">Làm 1 việc tốt</div>
+                <div class="text-[10px] text-rose-600 font-extrabold">+10 ⭐</div>
+              </div>
+            </button>
+            <button onclick="applyBehavior('Đôi bạn cùng tiến', 10, 'positive', '🤝')" class="p-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl text-left flex items-center gap-2">
+              <span class="text-xl">🤝</span>
+              <div>
+                <div class="text-xs font-bold text-rose-950">Đôi bạn cùng tiến</div>
+                <div class="text-[10px] text-rose-600 font-extrabold">+10 ⭐</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. NỀN NẾP & NHẮC NHỞ -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <button onclick="applyBehavior('Phát biểu xây dựng bài', 5, 'positive', '✋')" class="p-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl text-left flex items-center gap-2">
+            <span class="text-lg">✋</span>
+            <div>
+              <div class="text-[11px] font-bold text-emerald-950">Phát biểu sôi nổi</div>
+              <div class="text-[10px] text-emerald-600 font-extrabold">+5 ⭐</div>
+            </div>
+          </button>
+          <button onclick="applyBehavior('Nhắc nhở nền nếp / Nói chuyện', -3, 'negative', '🐛')" class="p-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl text-left flex items-center gap-2">
+            <span class="text-lg">🐛</span>
+            <div>
+              <div class="text-[11px] font-bold text-rose-950">Nhắc nhở nền nếp</div>
+              <div class="text-[10px] text-rose-600 font-extrabold">-3 ⭐</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CHUYÊN CẦN (ATTENDANCE) -->
+    <section id="tab-attendance" class="hidden space-y-4">
+      <div class="bg-gradient-to-r from-sky-500 to-teal-500 rounded-3xl p-4 text-white shadow-lg">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-black flex items-center gap-1.5">
+              <i class="fa-solid fa-calendar-check"></i> Chuyên Cần 3/1
+            </h2>
+            <p id="currentDateStr" class="text-xs text-sky-100 font-medium">Mặc định: Tất cả có mặt</p>
+          </div>
+          <button onclick="markAllPresent()" class="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-black rounded-xl shadow-md flex items-center gap-1">
+            <i class="fa-solid fa-check-double"></i> Cả lớp có mặt
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick selection helper & Note input bar -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-700">Tích chọn bạn nghỉ / muộn:</span>
+          <button onclick="toggleSelectAllAttendance()" class="text-xs font-bold text-mint hover:underline">
+            Chọn / Bỏ chọn tất cả
+          </button>
+        </div>
+
+        <div class="relative">
+          <input type="text" id="attNoteInput" placeholder="Lý do / ghi chú (sốt, khám bệnh, kẹt xe...)" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-mint">
+        </div>
+
+        <!-- 4 Quick batch buttons -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="applyBatchAttendance('NghiCoPhep')" class="py-2 px-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1">
+            <i class="fa-solid fa-file-signature"></i> Nghỉ có phép
+          </button>
+          <button onclick="applyBatchAttendance('NghiKhongPhep')" class="py-2 px-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1">
+            <i class="fa-solid fa-circle-xmark"></i> Nghỉ không phép
+          </button>
+          <button onclick="applyBatchAttendance('DiMuon')" class="py-2 px-2 bg-amber-500 hover:bg-amber-400 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1">
+            <i class="fa-solid fa-clock"></i> Đến lớp muộn
+          </button>
+          <button onclick="applyBatchAttendance('CoMat')" class="py-2 px-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1">
+            <i class="fa-solid fa-check"></i> Đặt lại Có mặt
+          </button>
+        </div>
+      </div>
+
+      <!-- Student Attendance List with Checkboxes -->
+      <div id="attendanceList" class="space-y-2">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 5: ĐỔI THƯỞNG (REWARDS) -->
+    <section id="tab-rewards" class="hidden space-y-4">
+      <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-3xl p-4">
+        <h2 class="text-base font-black text-amber-900 flex items-center gap-2">
+          <i class="fa-solid fa-gift text-amber-500"></i> Tiệm Đổi Thưởng 3/1
+        </h2>
+        <p class="text-xs text-amber-700 mt-1">Dùng Sao tích lũy để đổi lấy những phần thưởng và đặc quyền thú vị!</p>
+      </div>
+
+      <div id="rewardItemsGrid" class="space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 6: CỔNG PHỤ HUYNH (PARENT PORTAL) -->
+    <section id="tab-parent" class="hidden space-y-4">
+      <div class="bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200 rounded-3xl p-4 text-center">
+        <div class="w-12 h-12 bg-white rounded-2xl shadow-sm text-rose-500 mx-auto flex items-center justify-center text-xl mb-2">
+          <i class="fa-solid fa-heart"></i>
+        </div>
+        <h2 class="text-base font-black text-rose-950">Tra Cứu Học Tập Cho Ba Mẹ</h2>
+        <p class="text-xs text-rose-700 mt-1">Nhập <strong>Mã Bí Mật (PIN 5 chữ số)</strong> do cô giáo Tình cấp để xem bảng điểm và nhận xét của con.</p>
+        
+        <div class="mt-4 flex gap-2 max-w-xs mx-auto">
+          <input type="number" id="parentPinInput" placeholder="Ví dụ: 12345" class="flex-1 px-3 py-2 text-center text-sm font-bold tracking-widest bg-white border border-rose-200 rounded-2xl focus:outline-none focus:border-rose-400">
+          <button onclick="handleParentLookup()" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs rounded-2xl shadow-sm">
+            Tra Cứu
+          </button>
+        </div>
+      </div>
+
+      <!-- Result Card -->
+      <div id="parentLookupResult" class="hidden space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FIXED BOTTOM NAVIGATION BAR FOR MOBILE -->
+  <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg px-2 py-2">
+    <div class="max-w-md mx-auto grid grid-cols-5 gap-1 text-center">
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center py-1 text-slate-500 active-nav">
+        <i class="fa-solid fa-house text-lg mb-1"></i>
+        <span class="text-[10px]">Bảng Tin</span>
+      </button>
+
+      <button onclick="switchTab('students')" id="nav-students" class="flex flex-col items-center py-1 text-slate-500">
+        <i class="fa-solid fa-users text-lg mb-1"></i>
+        <span class="text-[10px]">Măng Non</span>
+      </button>
+
+      <button onclick="switchTab('garden')" id="nav-garden" class="flex flex-col items-center py-1 text-slate-500 relative">
+        <div class="w-10 h-10 -mt-5 bg-gradient-to-tr from-mint to-teal-400 rounded-full flex items-center justify-center text-white shadow-md shadow-emerald-200">
+          <i class="fa-solid fa-seedling text-lg"></i>
+        </div>
+        <span class="text-[10px] mt-0.5">Tưới Hoa</span>
+      </button>
+
+      <button onclick="switchTab('attendance')" id="nav-attendance" class="flex flex-col items-center py-1 text-slate-500">
+        <i class="fa-solid fa-calendar-check text-lg mb-1"></i>
+        <span class="text-[10px]">Điểm Danh</span>
+      </button>
+
+      <button onclick="switchTab('rewards')" id="nav-rewards" class="flex flex-col items-center py-1 text-slate-500">
+        <i class="fa-solid fa-gift text-lg mb-1"></i>
+        <span class="text-[10px]">Đổi Thưởng</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: GOOGLE SHEETS CONFIG -->
+  <div id="configModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
+          <i class="fa-brands fa-google text-emerald-600"></i> Cài Đặt Google Sheets API
+        </h3>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600">
+        Dán đường link <strong>Google Apps Script Web App URL</strong> của bạn để đồng bộ trực tiếp hai chiều với Google Sheets.
+      </p>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-700 mb-1">Web App API URL:</label>
+        <input type="text" id="modalApiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-mint">
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="saveApiUrlFromModal()" class="flex-1 py-2 bg-mint hover:bg-mintDark text-white font-bold text-xs rounded-xl shadow-sm">
+          Lưu & Đồng Bộ Ngay
+        </button>
+        <button onclick="testConnectionFromModal()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">
+          Kiểm Tra
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 backdrop-blur-md text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg hidden transition-all duration-300">
+    Thông báo ở đây
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT APP LOGIC -->
+  <!-- ========================================================================= -->
+  <script>
+    /**
+     * CẤU HÌNH ĐƯỜNG DẪN GOOGLE APPS SCRIPT WEB APP
+     * Bạn có thể dán trực tiếp URL của bạn vào biến API_URL dưới đây, 
+     * hoặc nhập từ nút Cài Đặt (bánh răng) trên giao diện!
+     */
+    const API_URL = localStorage.getItem('vuon_uom_google_sheet_api_url') || "";
+
+    // Dữ liệu mặc định Lớp 3/1
+    const DEFAULT_STUDENTS = [
+      { id: 'HS01', name: 'Nguyễn Bảo An', gender: 'female', teamId: 1, role: 'Lớp trưởng', stars: 145, secretCode: '12345', strength: 'Toán nhanh, MC nhí', dream: 'Trở thành cô giáo tiểu học', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=BaoAn', notes: [{ date: '14/08/2026', content: 'Con rất gương mẫu, chăm chỉ điều hành lớp!', type: 'praise', teacherName: 'Cô Dương Thị Thu Tình' }], logs: [] },
+      { id: 'HS02', name: 'Trần Minh Khang', gender: 'male', teamId: 1, role: 'Tổ trưởng Tổ 1', stars: 130, secretCode: '23456', strength: 'Vẽ tranh, Đá bóng', dream: 'Kỹ sư chế tạo rô-bốt', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=MinhKhang', notes: [], logs: [] },
+      { id: 'HS03', name: 'Lê Quỳnh Anh', gender: 'female', teamId: 2, role: 'Quản ca', stars: 150, secretCode: '34567', strength: 'Hát hay, Kể chuyện', dream: 'Ca sĩ nhí tương lai', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=QuynhAnh', notes: [], logs: [] },
+      { id: 'HS04', name: 'Phạm Gia Huy', gender: 'male', teamId: 2, role: 'Tổ trưởng Tổ 2', stars: 125, secretCode: '45678', strength: 'Cờ vua, Tính nhẩm', dream: 'Nhà vô địch cờ vua nhí', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=GiaHuy', notes: [], logs: [] },
+      { id: 'HS05', name: 'Hoàng Ngọc Bích', gender: 'female', teamId: 3, role: 'Tổ trưởng Tổ 3', stars: 140, secretCode: '56789', strength: 'Viết chữ đẹp', dream: 'Nhà văn thiếu nhi', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=NgocBich', notes: [], logs: [] },
+      { id: 'HS06', name: 'Vũ Đức Duy', gender: 'male', teamId: 3, role: 'Sao Đỏ', stars: 135, secretCode: '67890', strength: 'Thể thao, Bơi lội', dream: 'Vận động viên bơi lội', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=DucDuy', notes: [], logs: [] },
+      { id: 'HS07', name: 'Đỗ Thảo My', gender: 'female', teamId: 4, role: 'Tổ trưởng Tổ 4', stars: 160, secretCode: '78901', strength: 'Đọc sách nhanh', dream: 'Bác sĩ chữa bệnh cho bạn nhỏ', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=ThaoMy', notes: [], logs: [] },
+      { id: 'HS08', name: 'Ngô Tuấn Kiệt', gender: 'male', teamId: 4, role: 'Thành viên gương mẫu', stars: 120, secretCode: '89012', strength: 'Lắp ráp Lego', dream: 'Nhà khoa học vũ trụ', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=TuanKiet', notes: [], logs: [] }
+    ];
+
+    const TEAMS = [
+      { id: 1, name: 'Tổ 1 - Ong Chăm Chỉ', color: '#4EBA96', icon: '🐝' },
+      { id: 2, name: 'Tổ 2 - Sóc Nhanh Nhẹn', color: '#FF7D54', icon: '🐿️' },
+      { id: 3, name: 'Tổ 3 - Thỏ Trắng Ngoan', color: '#FFC83B', icon: '🐰' },
+      { id: 4, name: 'Tổ 4 - Họa Mi Vui Vẻ', color: '#38BDF8', icon: '🐦' }
+    ];
+
+    const REWARDS = [
+      { id: 'R1', title: 'Vé Đổi Chỗ Ngồi Yêu Thích 1 Ngày', cost: 30, icon: '🪑', desc: 'Được tự chọn chỗ ngồi cạnh bạn thân trong 1 ngày' },
+      { id: 'R2', title: 'Trợ Lý Nhí Của Cô Tình 1 Buổi', cost: 40, icon: '👑', desc: 'Được giúp cô phát tập vở và quản ca đầu giờ' },
+      { id: 'R3', title: 'Thước Kẻ Hoạt Hình Doraemon', cost: 50, icon: '🎁', desc: 'Món quà dụng cụ học tập dễ thương từ cô Tình' },
+      { id: 'R4', title: 'Tuyên Dương Trước Lớp & Giấy Khen', cost: 60, icon: '📜', desc: 'Nhận giấy khen Dũng Sĩ Hạnh Phúc trang trọng' }
+    ];
+
+    // State
+    let students = JSON.parse(localStorage.getItem('vuon_uom_students') || 'null') || DEFAULT_STUDENTS;
+    let selectedStudentIds = [];
+    let activeTabName = 'dashboard';
+
+    // Khởi tạo
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      updateSyncStatus();
+      if (getApiUrl()) {
+        syncFromGoogleSheets();
+      }
+    });
+
+    function getApiUrl() {
+      return localStorage.getItem('vuon_uom_google_sheet_api_url') || API_URL || '';
+    }
+
+    function saveState() {
+      localStorage.setItem('vuon_uom_students', JSON.stringify(students));
+      renderAll();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2500);
+    }
+
+    // Switch Tabs
+    function switchTab(tabId) {
+      activeTabName = tabId;
+      const tabs = ['dashboard', 'students', 'garden', 'attendance', 'rewards', 'parent'];
+      tabs.forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        const navEl = document.getElementById(`nav-${t}`);
+        if (el) {
+          if (t === tabId) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        }
+        if (navEl) {
+          if (t === tabId) navEl.classList.add('active-nav');
+          else navEl.classList.remove('active-nav');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Render All
+    function renderAll() {
+      renderStats();
+      renderTeamMini();
+      renderStudentsList();
+      renderGardenPills();
+      renderAttendanceList();
+      renderRewardsList();
+    }
+
+    function renderStats() {
+      document.getElementById('statTotalStudents').innerText = students.length;
+      const totalStars = students.reduce((acc, s) => acc + (s.stars || 0), 0);
+      document.getElementById('statTotalStars').innerText = totalStars;
+      document.getElementById('studentCountBadge').innerText = `${students.length} Bạn`;
+    }
+
+    function renderTeamMini() {
+      const container = document.getElementById('teamMiniList');
+      if (!container) return;
+
+      const teamScores = TEAMS.map(team => {
+        const members = students.filter(s => s.teamId === team.id);
+        const score = members.reduce((acc, s) => acc + (s.stars || 0), 0);
+        return { ...team, score, memberCount: members.length };
+      }).sort((a, b) => b.score - a.score);
+
+      const maxScore = Math.max(...teamScores.map(t => t.score), 1);
+
+      container.innerHTML = teamScores.map((team, idx) => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="flex items-center gap-1.5">
+              <span>${team.icon}</span>
+              <span>${team.name}</span>
+            </span>
+            <span class="text-amber-600">${team.score} ⭐</span>
+          </div>
+          <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="width: ${(team.score / maxScore) * 100}%; background-color: ${team.color};"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderStudentsList() {
+      const container = document.getElementById('studentsGrid');
+      const search = (document.getElementById('studentSearchInput')?.value || '').toLowerCase();
+      if (!container) return;
+
+      const filtered = students.filter(s => 
+        s.name.toLowerCase().includes(search) || 
+        (s.role && s.role.toLowerCase().includes(search))
+      );
+
+      container.innerHTML = filtered.map(s => `
+        <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <img src="${s.avatar}" class="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 p-0.5">
+            <div>
+              <div class="text-xs font-black text-slate-800">${s.name}</div>
+              <div class="text-[10px] text-slate-500 font-semibold">${s.role} • Tổ ${s.teamId}</div>
+              <div class="text-[10px] text-emerald-600 font-bold mt-0.5">✨ ${s.strength || 'Chăm chỉ'}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-900 px-2.5 py-1 rounded-xl text-xs font-black">
+              ⭐ ${s.stars || 0}
+            </div>
+            <div class="text-[9px] text-slate-400 font-mono mt-0.5">PIN: ${s.secretCode}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderGardenPills() {
+      const container = document.getElementById('gardenStudentPills');
+      if (!container) return;
+
+      container.innerHTML = students.map(s => {
+        const isSelected = selectedStudentIds.includes(s.id);
+        return `
+          <button onclick="toggleGardenStudent('${s.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold transition-all ${
+            isSelected 
+              ? 'bg-mint text-white shadow-sm scale-105' 
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }">
+            ${isSelected ? '✓ ' : ''}${s.name} (${s.stars}⭐)
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleGardenStudent(id) {
+      if (selectedStudentIds.includes(id)) {
+        selectedStudentIds = selectedStudentIds.filter(x => x !== id);
+      } else {
+        selectedStudentIds.push(id);
+      }
+      renderGardenPills();
+    }
+
+    function toggleSelectAllStudents() {
+      if (selectedStudentIds.length === students.length) {
+        selectedStudentIds = [];
+      } else {
+        selectedStudentIds = students.map(s => s.id);
+      }
+      renderGardenPills();
+    }
+
+    // Apply points
+    function applyBehavior(title, points, type, icon) {
+      if (selectedStudentIds.length === 0) {
+        showToast('⚠️ Vui lòng chọn ít nhất 1 bạn nhỏ để cộng/trừ điểm!');
+        return;
+      }
+
+      if (points > 0 && typeof confetti === 'function') {
+        confetti({
+          particleCount: 70,
+          spread: 60,
+          origin: { y: 0.8 }
+        });
+      }
+
+      students = students.map(s => {
+        if (selectedStudentIds.includes(s.id)) {
+          return {
+            ...s,
+            stars: Math.max(0, (s.stars || 0) + points)
+          };
+        }
+        return s;
+      });
+
+      saveState();
+      showToast(`✨ Đã ${points > 0 ? '+' : ''}${points} điểm cho ${selectedStudentIds.length} bạn!`);
+
+      // Post to Google Sheets if connected
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        postToSheets({
+          action: 'capNhatDiem',
+          studentIds: selectedStudentIds,
+          points: points,
+          reason: title,
+          icon: icon
+        });
+      }
+
+      selectedStudentIds = [];
+      renderGardenPills();
+    }
+
+    let selectedAttendanceIds = [];
+
+    function renderAttendanceList() {
+      const container = document.getElementById('attendanceList');
+      if (!container) return;
+
+      const today = new Date().toLocaleDateString('vi-VN');
+      document.getElementById('currentDateStr').innerText = `Hôm nay: ${today} (Mặc định: Có mặt)`;
+
+      container.innerHTML = students.map(s => {
+        const isSelected = selectedAttendanceIds.includes(s.id);
+        const status = s.todayStatus || 'CoMat';
+        const note = s.todayNote || '';
+
+        const statusBadges = {
+          'CoMat': '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-lg">Có mặt</span>',
+          'DiMuon': '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-black rounded-lg">Đến muộn</span>',
+          'NghiCoPhep': '<span class="px-2 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-black rounded-lg">Nghỉ có phép</span>',
+          'NghiKhongPhep': '<span class="px-2 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-black rounded-lg">Nghỉ không phép</span>'
+        };
+
+        return `
+          <div onclick="toggleAttendanceStudent('${s.id}')" class="bg-white p-3 rounded-2xl border ${isSelected ? 'border-mint ring-2 ring-emerald-200 bg-emerald-50/40' : 'border-slate-100'} shadow-sm flex items-center justify-between cursor-pointer transition-all">
+            <div class="flex items-center gap-3">
+              <div class="text-base text-slate-400">
+                ${isSelected ? '<i class="fa-solid fa-square-check text-mint"></i>' : '<i class="fa-regular fa-square"></i>'}
+              </div>
+              <img src="${s.avatar}" class="w-9 h-9 rounded-xl bg-slate-50 border shrink-0">
+              <div>
+                <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <span>${s.name}</span>
+                  ${status !== 'CoMat' ? statusBadges[status] : ''}
+                </div>
+                <div class="text-[10px] text-slate-400 font-medium">Tổ ${s.teamId} • ${s.role}</div>
+                ${note ? `<div class="text-[10px] text-slate-500 italic mt-0.5"><i class="fa-regular fa-comment-dots text-slate-400"></i> ${note}</div>` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1">
+              ${statusBadges[status] || statusBadges['CoMat']}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAttendanceStudent(studentId) {
+      if (selectedAttendanceIds.includes(studentId)) {
+        selectedAttendanceIds = selectedAttendanceIds.filter(id => id !== studentId);
+      } else {
+        selectedAttendanceIds.push(studentId);
+      }
+      renderAttendanceList();
+    }
+
+    function toggleSelectAllAttendance() {
+      if (selectedAttendanceIds.length === students.length) {
+        selectedAttendanceIds = [];
+      } else {
+        selectedAttendanceIds = students.map(s => s.id);
+      }
+      renderAttendanceList();
+    }
+
+    function applyBatchAttendance(status) {
+      if (selectedAttendanceIds.length === 0) {
+        showToast('⚠️ Vui lòng tích chọn ít nhất 1 bạn học sinh!');
+        return;
+      }
+
+      const noteInput = document.getElementById('attNoteInput');
+      const note = noteInput ? noteInput.value.trim() : '';
+
+      students = students.map(s => {
+        if (selectedAttendanceIds.includes(s.id)) {
+          return {
+            ...s,
+            todayStatus: status,
+            todayNote: note
+          };
+        }
+        return s;
+      });
+
+      saveState();
+      showToast(`✓ Đã cập nhật chuyên cần cho ${selectedAttendanceIds.length} bạn!`);
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        postToSheets({
+          action: 'diemDanhNhieu',
+          studentIds: selectedAttendanceIds,
+          status: status,
+          note: note
+        });
+      }
+
+      selectedAttendanceIds = [];
+      if (noteInput) noteInput.value = '';
+      renderAttendanceList();
+    }
+
+    function markAllPresent() {
+      students = students.map(s => ({
+        ...s,
+        todayStatus: 'CoMat',
+        todayNote: ''
+      }));
+      selectedAttendanceIds = [];
+      saveState();
+
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 50, spread: 50 });
+      }
+      showToast('🎉 Cả lớp 3/1 có mặt đầy đủ!');
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        postToSheets({ action: 'diemDanhCaLop' });
+      }
+      renderAttendanceList();
+    }
+
+    function renderRewardsList() {
+      const container = document.getElementById('rewardItemsGrid');
+      if (!container) return;
+
+      container.innerHTML = REWARDS.map(r => `
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="text-2xl">${r.icon}</div>
+            <div>
+              <div class="text-xs font-black text-slate-800">${r.title}</div>
+              <div class="text-[10px] text-slate-500">${r.desc}</div>
+              <div class="text-[10px] text-amber-600 font-bold mt-0.5">Giá: ${r.cost} Sao ⭐</div>
+            </div>
+          </div>
+          <button onclick="promptRedeemReward('${r.id}', '${r.title}', ${r.cost})" class="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-bold rounded-xl shadow-sm">
+            Đổi Quà
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function promptRedeemReward(rewardId, title, cost) {
+      const studentName = prompt(`Nhập tên hoặc mã học sinh muốn đổi quà "${title}" (cần ${cost} sao):`);
+      if (!studentName) return;
+
+      const found = students.find(s => s.name.toLowerCase().includes(studentName.toLowerCase()) || s.id.toLowerCase() === studentName.toLowerCase());
+      if (!found) {
+        showToast('❌ Không tìm thấy học sinh này!');
+        return;
+      }
+
+      if ((found.stars || 0) < cost) {
+        showToast(`❌ Bạn ${found.name} chỉ có ${found.stars} sao, không đủ ${cost} sao để đổi quà.`);
+        return;
+      }
+
+      found.stars -= cost;
+      saveState();
+      if (typeof confetti === 'function') confetti({ particleCount: 80 });
+      showToast(`🎁 Đã đổi "${title}" cho bạn ${found.name}!`);
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        postToSheets({
+          action: 'doiQua',
+          studentId: found.id,
+          rewardTitle: title,
+          cost: cost
+        });
+      }
+    }
+
+    function handleParentLookup() {
+      const pin = document.getElementById('parentPinInput')?.value.trim();
+      const resContainer = document.getElementById('parentLookupResult');
+      if (!pin) {
+        showToast('Vui lòng nhập mã PIN 5 chữ số!');
+        return;
+      }
+
+      const s = students.find(x => String(x.secretCode).trim() === pin);
+      if (!s) {
+        resContainer.classList.remove('hidden');
+        resContainer.innerHTML = `
+          <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center text-xs text-rose-700 font-bold">
+            Không tìm thấy mầm non với mã PIN ${pin}. Vui lòng liên hệ cô Tình để lấy mã.
+          </div>
+        `;
+        return;
+      }
+
+      resContainer.classList.remove('hidden');
+      resContainer.innerHTML = `
+        <div class="bg-white p-4 rounded-3xl border border-emerald-100 shadow-sm space-y-3">
+          <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+            <img src="${s.avatar}" class="w-12 h-12 rounded-2xl bg-emerald-50 p-1">
+            <div>
+              <h4 class="text-sm font-black text-slate-800">${s.name}</h4>
+              <p class="text-xs text-slate-500 font-medium">${s.role} • Lớp 3/1</p>
+            </div>
+            <div class="ml-auto text-right">
+              <span class="inline-block bg-amber-100 text-amber-900 font-black text-sm px-3 py-1 rounded-xl">
+                ⭐ ${s.stars || 0}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold text-slate-500">Ước mơ & Mục tiêu:</div>
+            <div class="text-xs text-emerald-800 font-semibold italic">"${s.dream || 'Con ngoan trò giỏi'}"</div>
+          </div>
+
+          <div class="bg-amber-50/80 p-3 rounded-2xl border border-amber-100">
+            <div class="text-[11px] font-black text-amber-900 flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-heart text-rose-500"></i> Lời nhắn từ Cô Dương Thị Thu Tình:
+            </div>
+            <div class="text-xs text-slate-700 italic">
+              "${s.notes && s.notes.length > 0 ? s.notes[0].content : 'Con học tập rất chăm chỉ và chan hòa với các bạn trong lớp!'}"
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Google Sheets API Helpers
+    async function syncFromGoogleSheets() {
+      const url = getApiUrl();
+      if (!url) return;
+
+      const badge = document.getElementById('syncStatusText');
+      if (badge) badge.innerText = 'Đang tải...';
+
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=getAllData&_t=${Date.now()}`);
+        const data = await res.json();
+
+        if (data.status === 'success' && data.students) {
+          students = data.students;
+          saveState();
+          if (badge) badge.innerText = 'Google Sheets';
+        }
+      } catch (e) {
+        console.warn('Sync failed', e);
+        if (badge) badge.innerText = 'Offline';
+      }
+    }
+
+    async function postToSheets(payload) {
+      const url = getApiUrl();
+      if (!url) return;
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+        });
+      } catch (e) {
+        console.warn('Post error', e);
+      }
+    }
+
+    function updateSyncStatus() {
+      const badge = document.getElementById('syncStatusText');
+      if (!badge) return;
+      const url = getApiUrl();
+      badge.innerText = url ? 'Google Sheets' : 'Offline';
+    }
+
+    function openConfigModal() {
+      const modal = document.getElementById('configModal');
+      const input = document.getElementById('modalApiUrlInput');
+      if (input) input.value = getApiUrl();
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeConfigModal() {
+      const modal = document.getElementById('configModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function saveApiUrlFromModal() {
+      const input = document.getElementById('modalApiUrlInput');
+      const val = (input?.value || '').trim();
+      localStorage.setItem('vuon_uom_google_sheet_api_url', val);
+      updateSyncStatus();
+      closeConfigModal();
+      showToast('Đã lưu cấu hình Google Sheets!');
+      if (val) syncFromGoogleSheets();
+    }
+
+    async function testConnectionFromModal() {
+      const input = document.getElementById('modalApiUrlInput');
+      const val = (input?.value || '').trim();
+      if (!val) {
+        showToast('Vui lòng nhập URL!');
+        return;
+      }
+      showToast('Đang kiểm tra kết nối...');
+      try {
+        const sep = val.includes('?') ? '&' : '?';
+        const res = await fetch(`${val}${sep}action=ping&_t=${Date.now()}`);
+        const data = await res.json();
+        if (data.status === 'success') {
+          showToast('✓ Kết nối Google Apps Script thành công!');
+        } else {
+          showToast('❌ Lỗi phản hồi từ Apps Script');
+        }
+      } catch (e) {
+        showToast('❌ Không kết nối được. Hãy kiểm tra quyền "Bất kỳ ai"!');
+      }
+    }
+  </script>
+</body>
+</html>
