@@ -24,6 +24,7 @@ import {
   Download,
   ClipboardList,
   Timer,
+  FileText,
 } from 'lucide-react';
 import { playSound } from '../utils/audio';
 
@@ -66,6 +67,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode; color: string }[] = [
     { id: 'dashboard', label: 'Bảng Tin', icon: <Home className="w-4 h-4" />, color: 'hover:text-[#4EBA96]' },
+    { id: 'class-script', label: 'Soạn Kịch Bản Sinh Hoạt Lớp', icon: <FileText className="w-4 h-4" />, color: 'hover:text-indigo-600' },
     { id: 'students', label: 'Hồ Sơ Măng Non', icon: <Users className="w-4 h-4" />, color: 'hover:text-[#FF7D54]' },
     { id: 'garden', label: 'Vườn Hoa Điểm Tốt', icon: <Flower2 className="w-4 h-4" />, color: 'hover:text-[#4EBA96]' },
     { id: 'rewards', label: 'Đổi Thưởng', icon: <Gift className="w-4 h-4" />, color: 'hover:text-[#FFC83B]' },

@@ -1,4 +1,4 @@
-import { Student, Team, BehaviorPreset, RewardItem, ClassBanner, PointLog, RewardRedemption, TeacherNote } from '../types';
+import { Student, Team, BehaviorPreset, RewardItem, ClassBanner, ClassMeetingScript } from '../types';
 import { INITIAL_STUDENTS, INITIAL_TEAMS, INITIAL_BEHAVIORS, INITIAL_REWARDS, INITIAL_BANNER } from '../mockData';
 
 const STORAGE_KEYS = {
@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
   GLOBAL_LOGS: 'vuon_uom_global_logs_v1',
   ATTENDANCE: 'vuon_uom_attendance_v1',
   HONOR_AWARDS: 'vuon_uom_honor_awards_v1',
+  CLASS_SCRIPTS: 'vuon_uom_class_scripts_v1',
 };
 
 export const loadStoredData = () => {
@@ -19,6 +20,7 @@ export const loadStoredData = () => {
     const behaviors = localStorage.getItem(STORAGE_KEYS.BEHAVIORS);
     const rewards = localStorage.getItem(STORAGE_KEYS.REWARDS);
     const banner = localStorage.getItem(STORAGE_KEYS.BANNER);
+    const scripts = localStorage.getItem(STORAGE_KEYS.CLASS_SCRIPTS);
 
     let parsedBehaviors = behaviors ? (JSON.parse(behaviors) as BehaviorPreset[]) : INITIAL_BEHAVIORS;
     // If stored behaviors don't have new categories, re-sync with INITIAL_BEHAVIORS
@@ -54,6 +56,7 @@ export const loadStoredData = () => {
       behaviors: parsedBehaviors,
       rewards: rewards ? (JSON.parse(rewards) as RewardItem[]) : INITIAL_REWARDS,
       banner: parsedBanner || INITIAL_BANNER,
+      scripts: scripts ? (JSON.parse(scripts) as ClassMeetingScript[]) : [],
     };
   } catch (err) {
     console.error('Failed to load localStorage data, using defaults', err);
@@ -63,6 +66,7 @@ export const loadStoredData = () => {
       behaviors: INITIAL_BEHAVIORS,
       rewards: INITIAL_REWARDS,
       banner: INITIAL_BANNER,
+      scripts: [] as ClassMeetingScript[],
     };
   }
 };
@@ -107,6 +111,14 @@ export const saveBanner = (banner: ClassBanner) => {
   }
 };
 
+export const saveClassScripts = (scripts: ClassMeetingScript[]) => {
+  try {
+    localStorage.setItem(STORAGE_KEYS.CLASS_SCRIPTS, JSON.stringify(scripts));
+  } catch (e) {
+    console.error('Error saving class scripts', e);
+  }
+};
+
 export const resetAllData = () => {
   // Chỉ xóa dữ liệu lớp trên máy; giữ lại kết nối Google Sheets (URL, mã giáo viên, hàng chờ)
   Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
@@ -116,5 +128,6 @@ export const resetAllData = () => {
     behaviors: INITIAL_BEHAVIORS,
     rewards: INITIAL_REWARDS,
     banner: INITIAL_BANNER,
+    scripts: [] as ClassMeetingScript[],
   };
 };

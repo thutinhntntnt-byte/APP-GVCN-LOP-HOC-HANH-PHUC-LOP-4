@@ -88,8 +88,58 @@ export interface ClassBanner {
   classLogo?: string; // e.g. custom logo image URL, base64 or preset
 }
 
+export interface ClassScriptRow {
+  id: string;
+  time: string;
+  activity: string;
+  organization: string;
+  teacherScript: string;
+  guidingQuestions: string;
+}
+
+export interface AnonymizedStatItem {
+  reason: string;
+  count: number;
+}
+
+export interface AnonymizedTeamStat {
+  teamName: string;
+  weeklyPoints: number;
+  totalStars: number;
+  memberCount: number;
+}
+
+export interface AnonymizedClassStats {
+  periodLabel: string;
+  studentCount: number;
+  totalGoodDeeds: number;
+  topGoodDeeds: AnonymizedStatItem[];
+  totalReminders: number;
+  topReminders: AnonymizedStatItem[];
+  attendanceRate: number;
+  attendanceSummary: string;
+  teamPoints: AnonymizedTeamStat[];
+}
+
+export interface ClassMeetingScript {
+  id: string;
+  week: number;
+  topic: string;
+  durationMinutes: number;
+  activities: string[];
+  title: string;
+  objectives: string;
+  praiseAndReminder: string;
+  rows: ClassScriptRow[];
+  preparationNotes: string;
+  statsSnapshot?: AnonymizedClassStats;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type ActiveTab = 
   | 'dashboard'
+  | 'class-script'
   | 'students'
   | 'garden'
   | 'rewards'

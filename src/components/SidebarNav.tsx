@@ -26,6 +26,7 @@ import {
   Camera,
   ClipboardList,
   Timer,
+  FileText,
 } from 'lucide-react';
 import { playSound } from '../utils/audio';
 
@@ -88,6 +89,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           activeBg: 'bg-[#4EBA96] text-white shadow-md shadow-emerald-200',
           hoverBg: 'hover:bg-emerald-50 text-slate-700 hover:text-emerald-700',
           badge: null,
+        },
+        {
+          id: 'class-script' as ActiveTab,
+          label: 'Soạn Kịch Bản Sinh Hoạt Lớp',
+          shortLabel: 'Kịch Bản SHL',
+          icon: <FileText className="w-4 h-4" />,
+          color: 'text-indigo-600',
+          activeBg: 'bg-indigo-600 text-white shadow-md shadow-indigo-200',
+          hoverBg: 'hover:bg-indigo-50 text-slate-700 hover:text-indigo-700',
+          badge: 'AI',
         },
         {
           id: 'students' as ActiveTab,

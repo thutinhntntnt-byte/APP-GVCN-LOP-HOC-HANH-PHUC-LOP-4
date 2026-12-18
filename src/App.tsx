@@ -9,7 +9,8 @@ import {
   AttendanceStatus, 
   TeacherNote,
   PointLog,
-  RewardRedemption
+  RewardRedemption,
+  ClassMeetingScript
 } from './types';
 import { 
   loadStoredData, 
@@ -17,7 +18,8 @@ import {
   saveTeams, 
   saveBehaviors, 
   saveRewards, 
-  saveBanner, 
+  saveBanner,
+  saveClassScripts,
   resetAllData 
 } from './utils/storage';
 import { Navbar } from './components/Navbar';
@@ -53,6 +55,7 @@ import {
 } from './utils/sheetsApi';
 import { WeeklyReport } from './components/WeeklyReport';
 import { ClassroomTools } from './components/ClassroomTools';
+import { ClassMeetingScriptBuilder } from './components/ClassMeetingScriptBuilder';
 import {
   CountdownTimerState,
   CountdownTimerControls,
@@ -189,6 +192,7 @@ export default function App() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [behaviors, setBehaviors] = useState<BehaviorPreset[]>([]);
   const [rewards, setRewards] = useState<RewardItem[]>([]);
+  const [classScripts, setClassScripts] = useState<ClassMeetingScript[]>([]);
   const [banner, setBanner] = useState<ClassBanner>({
     themeTitle: 'Chủ điểm: Em Yêu Trường Em',
     monthTag: 'Tháng 9 Rực Rỡ',
@@ -214,6 +218,7 @@ export default function App() {
     setBehaviors(data.behaviors);
     setRewards(data.rewards);
     setBanner(data.banner);
+    setClassScripts(data.scripts || []);
     setDataLoaded(true);
 
     // Đã kết nối Google Sheets: gửi nốt thao tác còn chờ, rồi tải dữ liệu mới nhất về
@@ -294,6 +299,12 @@ export default function App() {
       saveBanner(banner);
     }
   }, [banner, dataLoaded]);
+
+  useEffect(() => {
+    if (dataLoaded) {
+      saveClassScripts(classScripts);
+    }
+  }, [classScripts, dataLoaded]);
 
   const handleSoundToggle = (enabled: boolean) => {
     setSoundEnabled(enabled);
@@ -897,6 +908,33 @@ export default function App() {
     });
   };
 
+  // 8b. Class Meeting Scripts (Lưu thư viện + đồng bộ Google Sheets nếu đã kết nối)
+  const handleSaveClassScript = (script: ClassMeetingScript) => {
+    setClassScripts((prev) => {
+      const exists = prev.some((s) => s.id === script.id);
+      return exists ? prev.map((s) => (s.id === script.id ? script : s)) : [script, ...prev];
+    });
+    if (isSheetsReady()) {
+      sendSheetPost({
+        action: 'luuKichBanSinhHoat',
+        script,
+        className: banner.className,
+        teacherName: banner.teacherName,
+      });
+    }
+  };
+
+  const handleDeleteClassScript = (scriptId: string) => {
+    setClassScripts((prev) => prev.filter((s) => s.id !== scriptId));
+    if (isSheetsReady()) {
+      sendSheetPost({
+        action: 'xoaKichBanSinhHoat',
+        scriptId,
+        className: banner.className,
+      });
+    }
+  };
+
   // 9. Reset All Data
   const handleResetData = () => {
     if (
@@ -910,6 +948,7 @@ export default function App() {
       setBehaviors(reset.behaviors);
       setRewards(reset.rewards);
       setBanner(reset.banner);
+      setClassScripts(reset.scripts || []);
       playSound('pop');
     }
   };
@@ -1000,6 +1039,19 @@ export default function App() {
                 setIsTeacherLoginOpen(true);
               }}
               onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
+            />
+          )}
+
+          {activeTab === 'class-script' && (
+            <ClassMeetingScriptBuilder
+              students={students}
+              teams={teams}
+              classNameText={banner.className}
+              teacherName={banner.teacherName}
+              savedScripts={classScripts}
+              isSheetsConnected={isSheetsConnected}
+              onSaveScript={handleSaveClassScript}
+              onDeleteScript={handleDeleteClassScript}
             />
           )}
 
